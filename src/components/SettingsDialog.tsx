@@ -14,7 +14,9 @@ import {
 export interface OfficialSettings {
   kecamatan: string;
   ketuaNama: string;
+  ketuaNip: string;
   bendaharaNama: string;
+  bendaharaNip: string;
 }
 
 const SETTINGS_KEY = 'bku-settings';
@@ -25,7 +27,9 @@ export const loadSettings = (): OfficialSettings => {
     return {
       kecamatan: '',
       ketuaNama: '',
+      ketuaNip: '',
       bendaharaNama: '',
+      bendaharaNip: '',
     };
   }
   try {
@@ -34,7 +38,9 @@ export const loadSettings = (): OfficialSettings => {
     return {
       kecamatan: '',
       ketuaNama: '',
+      ketuaNip: '',
       bendaharaNama: '',
+      bendaharaNip: '',
     };
   }
 };
@@ -86,11 +92,27 @@ export const SettingsDialog = ({ onSettingsChange }: SettingsDialogProps) => {
             />
           </div>
           <div className="space-y-2">
+            <Label>NIP Ketua (Opsional)</Label>
+            <Input
+              placeholder="NIP Ketua"
+              value={settings.ketuaNip}
+              onChange={(e) => setSettings({ ...settings, ketuaNip: e.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
             <Label>Nama Bendahara ZIS</Label>
             <Input
               placeholder="Nama lengkap Bendahara"
               value={settings.bendaharaNama}
               onChange={(e) => setSettings({ ...settings, bendaharaNama: e.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>NIP Bendahara (Opsional)</Label>
+            <Input
+              placeholder="NIP Bendahara"
+              value={settings.bendaharaNip}
+              onChange={(e) => setSettings({ ...settings, bendaharaNip: e.target.value })}
             />
           </div>
         </div>

@@ -137,6 +137,9 @@ export const PrintDialog = ({ transactions, summary, monthLabel }: PrintDialogPr
             font-weight: bold;
             text-decoration: underline;
           }
+          .signature-box .nip {
+            margin-top: 5px;
+          }
           .opening-balance {
             font-style: italic;
             background-color: #f0f9ff;
@@ -208,10 +211,12 @@ export const PrintDialog = ({ transactions, summary, monthLabel }: PrintDialogPr
           <div class="signature-box">
             <div class="title">Mengetahui,<br/>Ketua TIM Pengelola ZIS<br/>Kec. ${settings.kecamatan || '...................'}</div>
             <div class="name">${settings.ketuaNama || '.................................'}</div>
+            <div class="nip">NIP. ${settings.ketuaNip || '-'}</div>
           </div>
           <div class="signature-box">
             <div class="title">Bendahara ZIS<br/>Kec. ${settings.kecamatan || '...................'}<br/>&nbsp;</div>
             <div class="name">${settings.bendaharaNama || '.................................'}</div>
+            <div class="nip">NIP. ${settings.bendaharaNip || '-'}</div>
           </div>
         </div>
       </body>

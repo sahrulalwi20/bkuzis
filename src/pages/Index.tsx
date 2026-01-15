@@ -11,6 +11,7 @@ const Index = () => {
   const {
     transactions,
     addTransaction,
+    updateTransaction,
     deleteTransaction,
     summary,
     selectedMonth,
@@ -78,6 +79,7 @@ const Index = () => {
             <CashBookTable
               transactions={transactions}
               onDelete={deleteTransaction}
+              onUpdate={updateTransaction}
               summary={summary}
               monthLabel={monthLabel}
             />

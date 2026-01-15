@@ -1,4 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
+import { format, subMonths, startOfMonth } from 'date-fns';
+import { id as localeId } from 'date-fns/locale';
 import { Transaction, TransactionFormData } from '@/types/transaction';
 
 const STORAGE_KEY = 'bku-transactions';
@@ -20,6 +22,25 @@ const loadTransactions = (): Transaction[] => {
 
 const saveTransactions = (transactions: Transaction[]) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+};
+
+// Calculate balance for all transactions before a given month
+const calculatePreviousBalance = (transactions: Transaction[], beforeMonth: Date): number => {
+  let balance = 0;
+  const monthStart = startOfMonth(beforeMonth);
+  
+  transactions.forEach((t) => {
+    const transDate = new Date(t.date);
+    if (transDate < monthStart) {
+      if (t.type === 'income') {
+        balance += t.amount;
+      } else {
+        balance -= t.amount;
+      }
+    }
+  });
+  
+  return balance;
 };
 
 export const useTransactions = () => {
@@ -57,6 +78,11 @@ export const useTransactions = () => {
     });
   }, []);
 
+  // Calculate previous month's ending balance
+  const previousBalance = useMemo(() => {
+    return calculatePreviousBalance(transactions, selectedMonth);
+  }, [transactions, selectedMonth]);
+
   // Filter transactions by selected month, sort by input order (createdAt)
   const filteredTransactions = useMemo(() => {
     return transactions
@@ -70,10 +96,42 @@ export const useTransactions = () => {
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [transactions, selectedMonth]);
 
+  // Create opening balance entry if there's a previous balance
+  const transactionsWithOpeningBalance = useMemo(() => {
+    const result: (Transaction & { isOpeningBalance?: boolean })[] = [];
+    
+    // Add opening balance entry if there's a previous balance
+    if (previousBalance !== 0) {
+      const previousMonth = subMonths(selectedMonth, 1);
+      const previousMonthName = format(previousMonth, 'MMMM yyyy', { locale: localeId });
+      const firstDayOfMonth = startOfMonth(selectedMonth);
+      
+      result.push({
+        id: 'opening-balance',
+        date: firstDayOfMonth,
+        type: 'income',
+        bukti: 'Saldo Awal',
+        description: `Saldo Bulan ${previousMonthName}`,
+        amount: Math.abs(previousBalance),
+        createdAt: new Date(0), // Earliest possible date to ensure it's first
+        isOpeningBalance: true,
+      } as Transaction & { isOpeningBalance?: boolean });
+    }
+    
+    return [...result, ...filteredTransactions];
+  }, [filteredTransactions, previousBalance, selectedMonth]);
+
   // Calculate running balance for the month
   const transactionsWithBalance = useMemo(() => {
     let runningBalance = 0;
-    return filteredTransactions.map((t) => {
+    
+    return transactionsWithOpeningBalance.map((t) => {
+      // For opening balance, set the balance directly
+      if ((t as any).isOpeningBalance) {
+        runningBalance = previousBalance;
+        return { ...t, balance: runningBalance };
+      }
+      
       if (t.type === 'income') {
         runningBalance += t.amount;
       } else {
@@ -81,12 +139,13 @@ export const useTransactions = () => {
       }
       return { ...t, balance: runningBalance };
     });
-  }, [filteredTransactions]);
+  }, [transactionsWithOpeningBalance, previousBalance]);
 
   const summary = useMemo(() => {
     let totalIncome = 0;
     let totalExpense = 0;
 
+    // Only count actual transactions (not opening balance)
     filteredTransactions.forEach((t) => {
       if (t.type === 'income') {
         totalIncome += t.amount;
@@ -98,9 +157,10 @@ export const useTransactions = () => {
     return {
       income: totalIncome,
       expense: totalExpense,
-      balance: totalIncome - totalExpense,
+      balance: previousBalance + totalIncome - totalExpense,
+      previousBalance,
     };
-  }, [filteredTransactions]);
+  }, [filteredTransactions, previousBalance]);
 
   return {
     transactions: transactionsWithBalance,

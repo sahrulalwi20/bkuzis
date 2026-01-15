@@ -6,15 +6,14 @@ interface SummaryCardProps {
   title: string;
   amount: number;
   icon: LucideIcon;
-  variant: 'zakat' | 'infaq' | 'sedekah' | 'total';
+  variant: 'income' | 'expense' | 'balance';
   subtitle?: string;
 }
 
 const variantStyles = {
-  zakat: 'bg-zakat text-zakat-foreground',
-  infaq: 'bg-infaq text-infaq-foreground',
-  sedekah: 'bg-sedekah text-sedekah-foreground',
-  total: 'bg-primary text-primary-foreground',
+  income: 'bg-success text-success-foreground',
+  expense: 'bg-destructive text-destructive-foreground',
+  balance: 'bg-primary text-primary-foreground',
 };
 
 const formatCurrency = (amount: number) => {

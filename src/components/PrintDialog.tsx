@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { Printer, CalendarIcon } from 'lucide-react';
@@ -46,8 +46,15 @@ export const PrintDialog = ({ transactions, summary, monthLabel }: PrintDialogPr
   const [open, setOpen] = useState(false);
   const [tempat, setTempat] = useState('');
   const [tanggal, setTanggal] = useState<Date>(new Date());
-  const [settings] = useState<OfficialSettings>(loadSettings);
+  const [settings, setSettings] = useState<OfficialSettings>(loadSettings);
   const printRef = useRef<HTMLDivElement>(null);
+
+  // Reload settings when dialog opens
+  useEffect(() => {
+    if (open) {
+      setSettings(loadSettings());
+    }
+  }, [open]);
 
   const handlePrint = () => {
     const printContent = printRef.current;

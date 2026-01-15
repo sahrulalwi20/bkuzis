@@ -39,6 +39,16 @@ export const useTransactions = () => {
     });
   }, []);
 
+  const updateTransaction = useCallback((id: string, data: TransactionFormData) => {
+    setTransactions((prev) => {
+      const updated = prev.map((t) =>
+        t.id === id ? { ...t, ...data } : t
+      );
+      saveTransactions(updated);
+      return updated;
+    });
+  }, []);
+
   const deleteTransaction = useCallback((id: string) => {
     setTransactions((prev) => {
       const updated = prev.filter((t) => t.id !== id);
@@ -47,7 +57,7 @@ export const useTransactions = () => {
     });
   }, []);
 
-  // Filter transactions by selected month
+  // Filter transactions by selected month, sort by input order (createdAt)
   const filteredTransactions = useMemo(() => {
     return transactions
       .filter((t) => {
@@ -57,7 +67,7 @@ export const useTransactions = () => {
           transDate.getFullYear() === selectedMonth.getFullYear()
         );
       })
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [transactions, selectedMonth]);
 
   // Calculate running balance for the month
@@ -95,6 +105,7 @@ export const useTransactions = () => {
   return {
     transactions: transactionsWithBalance,
     addTransaction,
+    updateTransaction,
     deleteTransaction,
     summary,
     selectedMonth,

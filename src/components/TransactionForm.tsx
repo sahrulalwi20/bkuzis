@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { CalendarIcon, Plus } from 'lucide-react';
+import { CalendarIcon, Plus, Upload, X, FileText, Image } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { TransactionFormData, TransactionType } from '@/types/transaction';
+import { TransactionFormData, TransactionType, BuktiFile } from '@/types/transaction';
 
 interface TransactionFormProps {
   onSubmit: (data: TransactionFormData) => void;
@@ -30,8 +30,36 @@ export const TransactionForm = ({ onSubmit }: TransactionFormProps) => {
   const [date, setDate] = useState<Date>(new Date());
   const [type, setType] = useState<TransactionType>('income');
   const [bukti, setBukti] = useState('');
+  const [buktiFile, setBuktiFile] = useState<BuktiFile | undefined>(undefined);
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isImage = file.type.startsWith('image/');
+    const isPdf = file.type === 'application/pdf';
+
+    if (!isImage && !isPdf) {
+      alert('Hanya file gambar atau PDF yang diperbolehkan');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setBuktiFile({
+        name: file.name,
+        type: isImage ? 'image' : 'pdf',
+        data: reader.result as string,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveFile = () => {
+    setBuktiFile(undefined);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,12 +69,14 @@ export const TransactionForm = ({ onSubmit }: TransactionFormProps) => {
       date,
       type,
       bukti,
+      buktiFile,
       description,
       amount: parseFloat(amount),
     });
 
     // Reset form
     setBukti('');
+    setBuktiFile(undefined);
     setDescription('');
     setAmount('');
   };
@@ -138,6 +168,49 @@ export const TransactionForm = ({ onSubmit }: TransactionFormProps) => {
               onChange={(e) => setDescription(e.target.value)}
               required
             />
+          </div>
+
+          {/* File Upload */}
+          <div className="space-y-2">
+            <Label>Upload Bukti (PDF/Gambar)</Label>
+            {buktiFile ? (
+              <div className="flex items-center gap-2 p-3 border rounded-lg bg-muted/50">
+                {buktiFile.type === 'image' ? (
+                  <Image className="h-5 w-5 text-primary" />
+                ) : (
+                  <FileText className="h-5 w-5 text-destructive" />
+                )}
+                <span className="flex-1 text-sm truncate">{buktiFile.name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={handleRemoveFile}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Input
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  id="file-upload"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => document.getElementById('file-upload')?.click()}
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  Pilih File
+                </Button>
+              </div>
+            )}
           </div>
 
           <Button type="submit" className="w-full">

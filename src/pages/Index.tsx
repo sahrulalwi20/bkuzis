@@ -6,6 +6,8 @@ import { SummaryCard } from '@/components/SummaryCard';
 import { TransactionForm } from '@/components/TransactionForm';
 import { CashBookTable } from '@/components/CashBookTable';
 import { MonthSelector } from '@/components/MonthSelector';
+import { SettingsDialog } from '@/components/SettingsDialog';
+import { PrintDialog } from '@/components/PrintDialog';
 
 const Index = () => {
   const {
@@ -35,10 +37,18 @@ const Index = () => {
                 <p className="text-sm text-muted-foreground">Rekap Transaksi Keuangan</p>
               </div>
             </div>
-            <MonthSelector
-              selectedMonth={selectedMonth}
-              onMonthChange={setSelectedMonth}
-            />
+            <div className="flex items-center gap-2">
+              <PrintDialog 
+                transactions={transactions}
+                summary={summary}
+                monthLabel={monthLabel}
+              />
+              <SettingsDialog />
+              <MonthSelector
+                selectedMonth={selectedMonth}
+                onMonthChange={setSelectedMonth}
+              />
+            </div>
           </div>
         </div>
       </header>

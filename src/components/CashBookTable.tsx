@@ -108,8 +108,10 @@ export const CashBookTable = ({ transactions, onDelete, onUpdate, summary, month
                           >
                             {transaction.buktiFile.type === 'image' ? (
                               <Image className="h-4 w-4 text-primary" />
-                            ) : (
+                            ) : transaction.buktiFile.type === 'pdf' ? (
                               <FileText className="h-4 w-4 text-destructive" />
+                            ) : (
+                              <FileText className="h-4 w-4 text-success" />
                             )}
                           </Button>
                         )}

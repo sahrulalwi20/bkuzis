@@ -64,9 +64,11 @@ export const EditTransactionDialog = ({
 
     const isImage = file.type.startsWith('image/');
     const isPdf = file.type === 'application/pdf';
+    const isExcel = file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || 
+                    file.type === 'application/vnd.ms-excel';
 
-    if (!isImage && !isPdf) {
-      alert('Hanya file gambar atau PDF yang diperbolehkan');
+    if (!isImage && !isPdf && !isExcel) {
+      alert('Hanya file gambar, PDF, atau Excel yang diperbolehkan');
       return;
     }
 
@@ -74,7 +76,7 @@ export const EditTransactionDialog = ({
     reader.onload = () => {
       setBuktiFile({
         name: file.name,
-        type: isImage ? 'image' : 'pdf',
+        type: isImage ? 'image' : isPdf ? 'pdf' : 'excel',
         data: reader.result as string,
       });
     };
@@ -189,13 +191,15 @@ export const EditTransactionDialog = ({
 
           {/* File Upload */}
           <div className="space-y-2">
-            <Label>Upload Bukti (PDF/Gambar)</Label>
+            <Label>Upload Bukti (PDF/Gambar/Excel)</Label>
             {buktiFile ? (
               <div className="flex items-center gap-2 p-3 border rounded-lg bg-muted/50">
                 {buktiFile.type === 'image' ? (
                   <Image className="h-5 w-5 text-primary" />
-                ) : (
+                ) : buktiFile.type === 'pdf' ? (
                   <FileText className="h-5 w-5 text-destructive" />
+                ) : (
+                  <FileText className="h-5 w-5 text-success" />
                 )}
                 <span className="flex-1 text-sm truncate">{buktiFile.name}</span>
                 <Button
@@ -212,7 +216,7 @@ export const EditTransactionDialog = ({
               <div className="flex items-center gap-2">
                 <Input
                   type="file"
-                  accept="image/*,.pdf"
+                  accept="image/*,.pdf,.xlsx,.xls"
                   onChange={handleFileUpload}
                   className="hidden"
                   id="edit-file-upload"

@@ -2,7 +2,7 @@ export type TransactionType = 'income' | 'expense';
 
 export interface BuktiFile {
   name: string;
-  type: string; // 'image' | 'pdf'
+  type: string; // 'image' | 'pdf' | 'excel'
   data: string; // base64 encoded
 }
 

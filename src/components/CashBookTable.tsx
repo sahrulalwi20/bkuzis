@@ -75,7 +75,7 @@ export const CashBookTable = ({ transactions, onDelete, onUpdate, summary, month
               <TableHeader>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
                   <TableHead className="text-foreground font-semibold w-[100px]">Tanggal</TableHead>
-                  <TableHead className="text-foreground font-semibold w-[120px]">No. Bukti</TableHead>
+                  <TableHead className="text-foreground font-semibold w-[120px]">Bukti</TableHead>
                   <TableHead className="text-foreground font-semibold">Keterangan</TableHead>
                   <TableHead className="text-foreground font-semibold w-[120px]">Jenis</TableHead>
                   <TableHead className="text-foreground font-semibold text-right w-[140px]">Nominal</TableHead>

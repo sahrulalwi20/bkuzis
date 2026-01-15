@@ -122,7 +122,7 @@ export const TransactionForm = ({ onSubmit }: TransactionFormProps) => {
 
             {/* Bukti */}
             <div className="space-y-2">
-              <Label>No. Bukti</Label>
+              <Label>Bukti</Label>
               <Input
                 placeholder="Contoh: BKM-001"
                 value={bukti}

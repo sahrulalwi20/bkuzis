@@ -1,11 +1,10 @@
 export type TransactionType = 'income' | 'expense';
-export type CategoryType = 'zakat' | 'infaq' | 'sedekah';
 
 export interface Transaction {
   id: string;
   date: Date;
   type: TransactionType;
-  category: CategoryType;
+  bukti: string; // Nomor bukti transaksi
   description: string;
   amount: number;
   createdAt: Date;
@@ -14,7 +13,7 @@ export interface Transaction {
 export interface TransactionFormData {
   date: Date;
   type: TransactionType;
-  category: CategoryType;
+  bukti: string;
   description: string;
   amount: number;
 }

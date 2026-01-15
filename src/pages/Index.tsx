@@ -1,78 +1,85 @@
-import { Heart, HandHeart, Gift, Wallet } from 'lucide-react';
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
+import { TrendingUp, TrendingDown, Wallet, BookOpen } from 'lucide-react';
 import { useTransactions } from '@/hooks/useTransactions';
 import { SummaryCard } from '@/components/SummaryCard';
 import { TransactionForm } from '@/components/TransactionForm';
-import { TransactionTable } from '@/components/TransactionTable';
+import { CashBookTable } from '@/components/CashBookTable';
+import { MonthSelector } from '@/components/MonthSelector';
 
 const Index = () => {
   const {
     transactions,
     addTransaction,
     deleteTransaction,
-    getBalanceByCategory,
-    totalBalance,
+    summary,
+    selectedMonth,
+    setSelectedMonth,
   } = useTransactions();
 
+  const monthLabel = format(selectedMonth, 'MMMM yyyy', { locale: id });
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
       {/* Header */}
       <header className="bg-card border-b border-border sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary rounded-lg">
-              <Wallet className="h-6 w-6 text-primary-foreground" />
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-primary rounded-lg">
+                <BookOpen className="h-6 w-6 text-primary-foreground" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold text-foreground">Buku Kas Umum</h1>
+                <p className="text-sm text-muted-foreground">Rekap Transaksi Keuangan</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-xl font-bold text-foreground">Buku Kas ZIS</h1>
-              <p className="text-sm text-muted-foreground">Zakat, Infaq & Sedekah</p>
-            </div>
+            <MonthSelector
+              selectedMonth={selectedMonth}
+              onMonthChange={setSelectedMonth}
+            />
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-6 space-y-6">
+      <main className="container mx-auto px-4 py-6 space-y-6 flex-1">
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <SummaryCard
-            title="Saldo Zakat"
-            amount={getBalanceByCategory('zakat')}
-            icon={Heart}
-            variant="zakat"
-            subtitle="Dana zakat tersedia"
+            title="Total Penerimaan"
+            amount={summary.income}
+            icon={TrendingUp}
+            variant="income"
+            subtitle={`Bulan ${monthLabel}`}
           />
           <SummaryCard
-            title="Saldo Infaq"
-            amount={getBalanceByCategory('infaq')}
-            icon={HandHeart}
-            variant="infaq"
-            subtitle="Dana infaq tersedia"
+            title="Total Pengeluaran"
+            amount={summary.expense}
+            icon={TrendingDown}
+            variant="expense"
+            subtitle={`Bulan ${monthLabel}`}
           />
           <SummaryCard
-            title="Saldo Sedekah"
-            amount={getBalanceByCategory('sedekah')}
-            icon={Gift}
-            variant="sedekah"
-            subtitle="Dana sedekah tersedia"
-          />
-          <SummaryCard
-            title="Total Saldo"
-            amount={totalBalance}
+            title="Saldo Akhir"
+            amount={summary.balance}
             icon={Wallet}
-            variant="total"
-            subtitle="Seluruh dana ZIS"
+            variant="balance"
+            subtitle={`Bulan ${monthLabel}`}
           />
         </div>
 
         {/* Form and Table */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1">
+        <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
+          <div className="xl:col-span-1">
             <TransactionForm onSubmit={addTransaction} />
           </div>
-          <div className="lg:col-span-2">
-            <TransactionTable
+          <div className="xl:col-span-3">
+            <CashBookTable
               transactions={transactions}
               onDelete={deleteTransaction}
+              summary={summary}
+              monthLabel={monthLabel}
             />
           </div>
         </div>
@@ -82,7 +89,7 @@ const Index = () => {
       <footer className="bg-card border-t border-border mt-auto">
         <div className="container mx-auto px-4 py-4">
           <p className="text-center text-sm text-muted-foreground">
-            © 2025 Buku Kas ZIS — Kelola dana zakat, infaq & sedekah dengan mudah
+            © 2025 Buku Kas Umum — Kelola keuangan dengan mudah dan terstruktur
           </p>
         </div>
       </footer>

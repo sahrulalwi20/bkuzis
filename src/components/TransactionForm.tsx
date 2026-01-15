@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { TransactionFormData, TransactionType, CategoryType } from '@/types/transaction';
+import { TransactionFormData, TransactionType } from '@/types/transaction';
 
 interface TransactionFormProps {
   onSubmit: (data: TransactionFormData) => void;
@@ -29,23 +29,24 @@ interface TransactionFormProps {
 export const TransactionForm = ({ onSubmit }: TransactionFormProps) => {
   const [date, setDate] = useState<Date>(new Date());
   const [type, setType] = useState<TransactionType>('income');
-  const [category, setCategory] = useState<CategoryType>('zakat');
+  const [bukti, setBukti] = useState('');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !description || !amount) return;
+    if (!date || !bukti || !description || !amount) return;
 
     onSubmit({
       date,
       type,
-      category,
+      bukti,
       description,
       amount: parseFloat(amount),
     });
 
     // Reset form
+    setBukti('');
     setDescription('');
     setAmount('');
   };
@@ -89,6 +90,17 @@ export const TransactionForm = ({ onSubmit }: TransactionFormProps) => {
               </Popover>
             </div>
 
+            {/* Bukti */}
+            <div className="space-y-2">
+              <Label>No. Bukti</Label>
+              <Input
+                placeholder="Contoh: BKM-001"
+                value={bukti}
+                onChange={(e) => setBukti(e.target.value)}
+                required
+              />
+            </div>
+
             {/* Transaction Type */}
             <div className="space-y-2">
               <Label>Jenis Transaksi</Label>
@@ -97,30 +109,15 @@ export const TransactionForm = ({ onSubmit }: TransactionFormProps) => {
                   <SelectValue placeholder="Pilih jenis" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="income">Pemasukan</SelectItem>
+                  <SelectItem value="income">Penerimaan</SelectItem>
                   <SelectItem value="expense">Pengeluaran</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Category */}
-            <div className="space-y-2">
-              <Label>Kategori</Label>
-              <Select value={category} onValueChange={(v) => setCategory(v as CategoryType)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih kategori" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="zakat">Zakat</SelectItem>
-                  <SelectItem value="infaq">Infaq</SelectItem>
-                  <SelectItem value="sedekah">Sedekah</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* Amount */}
             <div className="space-y-2">
-              <Label>Jumlah (Rp)</Label>
+              <Label>Nominal (Rp)</Label>
               <Input
                 type="number"
                 placeholder="0"

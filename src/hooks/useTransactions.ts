@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from 'react';
-import { Transaction, TransactionFormData, CategoryType } from '@/types/transaction';
+import { Transaction, TransactionFormData } from '@/types/transaction';
 
-const STORAGE_KEY = 'zis-transactions';
+const STORAGE_KEY = 'bku-transactions';
 
 const loadTransactions = (): Transaction[] => {
   const stored = localStorage.getItem(STORAGE_KEY);
@@ -24,6 +24,7 @@ const saveTransactions = (transactions: Transaction[]) => {
 
 export const useTransactions = () => {
   const [transactions, setTransactions] = useState<Transaction[]>(loadTransactions);
+  const [selectedMonth, setSelectedMonth] = useState<Date>(new Date());
 
   const addTransaction = useCallback((data: TransactionFormData) => {
     const newTransaction: Transaction = {
@@ -46,39 +47,57 @@ export const useTransactions = () => {
     });
   }, []);
 
-  const summary = useMemo(() => {
-    const result = {
-      zakat: { income: 0, expense: 0 },
-      infaq: { income: 0, expense: 0 },
-      sedekah: { income: 0, expense: 0 },
-      total: { income: 0, expense: 0 },
-    };
+  // Filter transactions by selected month
+  const filteredTransactions = useMemo(() => {
+    return transactions
+      .filter((t) => {
+        const transDate = new Date(t.date);
+        return (
+          transDate.getMonth() === selectedMonth.getMonth() &&
+          transDate.getFullYear() === selectedMonth.getFullYear()
+        );
+      })
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }, [transactions, selectedMonth]);
 
-    transactions.forEach((t) => {
-      result[t.category][t.type] += t.amount;
-      result.total[t.type] += t.amount;
+  // Calculate running balance for the month
+  const transactionsWithBalance = useMemo(() => {
+    let runningBalance = 0;
+    return filteredTransactions.map((t) => {
+      if (t.type === 'income') {
+        runningBalance += t.amount;
+      } else {
+        runningBalance -= t.amount;
+      }
+      return { ...t, balance: runningBalance };
+    });
+  }, [filteredTransactions]);
+
+  const summary = useMemo(() => {
+    let totalIncome = 0;
+    let totalExpense = 0;
+
+    filteredTransactions.forEach((t) => {
+      if (t.type === 'income') {
+        totalIncome += t.amount;
+      } else {
+        totalExpense += t.amount;
+      }
     });
 
-    return result;
-  }, [transactions]);
-
-  const getBalanceByCategory = useCallback(
-    (category: CategoryType) => {
-      return summary[category].income - summary[category].expense;
-    },
-    [summary]
-  );
-
-  const totalBalance = useMemo(() => {
-    return summary.total.income - summary.total.expense;
-  }, [summary]);
+    return {
+      income: totalIncome,
+      expense: totalExpense,
+      balance: totalIncome - totalExpense,
+    };
+  }, [filteredTransactions]);
 
   return {
-    transactions,
+    transactions: transactionsWithBalance,
     addTransaction,
     deleteTransaction,
     summary,
-    getBalanceByCategory,
-    totalBalance,
+    selectedMonth,
+    setSelectedMonth,
   };
 };

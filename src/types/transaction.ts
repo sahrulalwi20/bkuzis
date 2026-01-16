@@ -3,7 +3,8 @@ export type TransactionType = 'income' | 'expense';
 export interface BuktiFile {
   name: string;
   type: string; // 'image' | 'pdf' | 'excel'
-  data: string; // base64 encoded
+  data: string; // base64 encoded (for legacy localStorage)
+  url?: string; // Cloud storage URL
 }
 
 export interface Transaction {
@@ -24,4 +25,18 @@ export interface TransactionFormData {
   buktiFile?: BuktiFile;
   description: string;
   amount: number;
+}
+
+// Database row type
+export interface TransactionRow {
+  id: string;
+  date: string;
+  type: string;
+  bukti: string;
+  bukti_file_url: string | null;
+  bukti_file_name: string | null;
+  bukti_file_type: string | null;
+  description: string;
+  amount: number;
+  created_at: string;
 }

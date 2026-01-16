@@ -25,13 +25,13 @@ export const ViewBuktiDialog = ({ buktiFile, open, onOpenChange }: ViewBuktiDial
         <div className="flex flex-col items-center justify-center overflow-auto max-h-[70vh]">
           {buktiFile.type === 'image' ? (
             <img
-              src={buktiFile.data}
+              src={buktiFile.url || buktiFile.data}
               alt={buktiFile.name}
               className="max-w-full h-auto object-contain"
             />
           ) : buktiFile.type === 'pdf' ? (
             <iframe
-              src={buktiFile.data}
+              src={buktiFile.url || buktiFile.data}
               title={buktiFile.name}
               className="w-full h-[60vh] border-0"
             />
@@ -40,7 +40,7 @@ export const ViewBuktiDialog = ({ buktiFile, open, onOpenChange }: ViewBuktiDial
               <FileText className="h-16 w-16 text-success" />
               <p className="text-muted-foreground">File Excel tidak dapat ditampilkan langsung</p>
               <a
-                href={buktiFile.data}
+                href={buktiFile.url || buktiFile.data}
                 download={buktiFile.name}
                 className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
               >

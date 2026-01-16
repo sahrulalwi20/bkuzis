@@ -14,7 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      transactions: {
+        Row: {
+          amount: number
+          bukti: string
+          bukti_file_name: string | null
+          bukti_file_type: string | null
+          bukti_file_url: string | null
+          created_at: string
+          date: string
+          description: string
+          id: string
+          type: string
+        }
+        Insert: {
+          amount: number
+          bukti: string
+          bukti_file_name?: string | null
+          bukti_file_type?: string | null
+          bukti_file_url?: string | null
+          created_at?: string
+          date: string
+          description: string
+          id?: string
+          type: string
+        }
+        Update: {
+          amount?: number
+          bukti?: string
+          bukti_file_name?: string | null
+          bukti_file_type?: string | null
+          bukti_file_url?: string | null
+          created_at?: string
+          date?: string
+          description?: string
+          id?: string
+          type?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

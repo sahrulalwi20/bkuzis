@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { TrendingUp, TrendingDown, Wallet, BookOpen } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, BookOpen, Loader2 } from 'lucide-react';
 import { useTransactions } from '@/hooks/useTransactions';
 import { SummaryCard } from '@/components/SummaryCard';
 import { TransactionForm } from '@/components/TransactionForm';
@@ -18,6 +18,7 @@ const Index = () => {
     summary,
     selectedMonth,
     setSelectedMonth,
+    isLoading,
   } = useTransactions();
 
   const monthLabel = format(selectedMonth, 'MMMM yyyy', { locale: id });
@@ -55,42 +56,51 @@ const Index = () => {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-6 space-y-6 flex-1">
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <SummaryCard
-            title="Total Penerimaan"
-            amount={summary.income}
-            icon={TrendingUp}
-            variant="income"
-            subtitle={`Bulan ${monthLabel}`}
-          />
-          <SummaryCard
-            title="Total Pengeluaran"
-            amount={summary.expense}
-            icon={TrendingDown}
-            variant="expense"
-            subtitle={`Bulan ${monthLabel}`}
-          />
-          <SummaryCard
-            title="Saldo Akhir"
-            amount={summary.balance}
-            icon={Wallet}
-            variant="balance"
-            subtitle={`Bulan ${monthLabel}`}
-          />
-        </div>
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <span className="ml-2 text-muted-foreground">Memuat data...</span>
+          </div>
+        ) : (
+          <>
+            {/* Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <SummaryCard
+                title="Total Penerimaan"
+                amount={summary.income}
+                icon={TrendingUp}
+                variant="income"
+                subtitle={`Bulan ${monthLabel}`}
+              />
+              <SummaryCard
+                title="Total Pengeluaran"
+                amount={summary.expense}
+                icon={TrendingDown}
+                variant="expense"
+                subtitle={`Bulan ${monthLabel}`}
+              />
+              <SummaryCard
+                title="Saldo Akhir"
+                amount={summary.balance}
+                icon={Wallet}
+                variant="balance"
+                subtitle={`Bulan ${monthLabel}`}
+              />
+            </div>
 
-        {/* Form */}
-        <TransactionForm onSubmit={addTransaction} />
+            {/* Form */}
+            <TransactionForm onSubmit={addTransaction} />
 
-        {/* Table */}
-        <CashBookTable
-          transactions={transactions}
-          onDelete={deleteTransaction}
-          onUpdate={updateTransaction}
-          summary={summary}
-          monthLabel={monthLabel}
-        />
+            {/* Table */}
+            <CashBookTable
+              transactions={transactions}
+              onDelete={deleteTransaction}
+              onUpdate={updateTransaction}
+              summary={summary}
+              monthLabel={monthLabel}
+            />
+          </>
+        )}
       </main>
 
       {/* Footer */}

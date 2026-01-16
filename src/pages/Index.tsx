@@ -80,21 +80,17 @@ const Index = () => {
           />
         </div>
 
-        {/* Form and Table */}
-        <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
-          <div className="xl:col-span-1">
-            <TransactionForm onSubmit={addTransaction} />
-          </div>
-          <div className="xl:col-span-3">
-            <CashBookTable
-              transactions={transactions}
-              onDelete={deleteTransaction}
-              onUpdate={updateTransaction}
-              summary={summary}
-              monthLabel={monthLabel}
-            />
-          </div>
-        </div>
+        {/* Form */}
+        <TransactionForm onSubmit={addTransaction} />
+
+        {/* Table */}
+        <CashBookTable
+          transactions={transactions}
+          onDelete={deleteTransaction}
+          onUpdate={updateTransaction}
+          summary={summary}
+          monthLabel={monthLabel}
+        />
       </main>
 
       {/* Footer */}

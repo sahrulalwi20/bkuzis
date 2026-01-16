@@ -1,27 +1,69 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { format, subMonths, startOfMonth } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
-import { Transaction, TransactionFormData } from '@/types/transaction';
+import { Transaction, TransactionFormData, TransactionRow } from '@/types/transaction';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
-const STORAGE_KEY = 'bku-transactions';
+const LEGACY_STORAGE_KEY = 'bku-transactions';
 
-const loadTransactions = (): Transaction[] => {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) return [];
+// Convert database row to Transaction object
+const rowToTransaction = (row: TransactionRow): Transaction => ({
+  id: row.id,
+  date: new Date(row.date),
+  type: row.type as 'income' | 'expense',
+  bukti: row.bukti,
+  buktiFile: row.bukti_file_url ? {
+    name: row.bukti_file_name || 'file',
+    type: row.bukti_file_type || 'image',
+    data: '', // Not stored in database
+    url: row.bukti_file_url,
+  } : undefined,
+  description: row.description,
+  amount: Number(row.amount),
+  createdAt: new Date(row.created_at),
+});
+
+// Upload file to storage and return URL
+const uploadBuktiFile = async (file: { name: string; type: string; data: string }): Promise<string | null> => {
   try {
-    const parsed = JSON.parse(stored);
-    return parsed.map((t: any) => ({
-      ...t,
-      date: new Date(t.date),
-      createdAt: new Date(t.createdAt),
-    }));
-  } catch {
-    return [];
+    // Convert base64 to blob
+    const base64Data = file.data.split(',')[1] || file.data;
+    const byteCharacters = atob(base64Data);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    
+    // Determine content type
+    let contentType = 'application/octet-stream';
+    if (file.type === 'image') contentType = 'image/png';
+    else if (file.type === 'pdf') contentType = 'application/pdf';
+    else if (file.type === 'excel') contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    
+    const blob = new Blob([byteArray], { type: contentType });
+    
+    // Generate unique filename
+    const extension = file.name.split('.').pop() || 'bin';
+    const fileName = `${crypto.randomUUID()}.${extension}`;
+    
+    const { data, error } = await supabase.storage
+      .from('bukti')
+      .upload(fileName, blob, { contentType });
+    
+    if (error) {
+      console.error('Upload error:', error);
+      return null;
+    }
+    
+    // Get public URL
+    const { data: urlData } = supabase.storage.from('bukti').getPublicUrl(data.path);
+    return urlData.publicUrl;
+  } catch (error) {
+    console.error('Upload error:', error);
+    return null;
   }
-};
-
-const saveTransactions = (transactions: Transaction[]) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
 };
 
 // Calculate balance for all transactions before a given month
@@ -44,38 +86,184 @@ const calculatePreviousBalance = (transactions: Transaction[], beforeMonth: Date
 };
 
 export const useTransactions = () => {
-  const [transactions, setTransactions] = useState<Transaction[]>(loadTransactions);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<Date>(new Date());
+  const [isLoading, setIsLoading] = useState(true);
 
-  const addTransaction = useCallback((data: TransactionFormData) => {
-    const newTransaction: Transaction = {
-      id: crypto.randomUUID(),
-      ...data,
-      createdAt: new Date(),
+  // Load transactions from database
+  const loadTransactions = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('*')
+        .order('created_at', { ascending: false });
+      
+      if (error) throw error;
+      
+      const loadedTransactions = (data as TransactionRow[]).map(rowToTransaction);
+      setTransactions(loadedTransactions);
+    } catch (error) {
+      console.error('Error loading transactions:', error);
+      toast.error('Gagal memuat data transaksi');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Migrate legacy localStorage data to database
+  const migrateLegacyData = useCallback(async () => {
+    const stored = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!stored) return;
+    
+    try {
+      const parsed = JSON.parse(stored);
+      if (!Array.isArray(parsed) || parsed.length === 0) return;
+      
+      toast.info('Memigrasikan data lama ke Cloud...');
+      
+      for (const t of parsed) {
+        let buktiFileUrl: string | null = null;
+        
+        // Upload bukti file if exists
+        if (t.buktiFile?.data) {
+          buktiFileUrl = await uploadBuktiFile(t.buktiFile);
+        }
+        
+        await supabase.from('transactions').insert({
+          date: new Date(t.date).toISOString().split('T')[0],
+          type: t.type,
+          bukti: t.bukti,
+          bukti_file_url: buktiFileUrl,
+          bukti_file_name: t.buktiFile?.name || null,
+          bukti_file_type: t.buktiFile?.type || null,
+          description: t.description,
+          amount: t.amount,
+          created_at: new Date(t.createdAt).toISOString(),
+        });
+      }
+      
+      // Clear localStorage after successful migration
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      toast.success('Data berhasil dimigrasikan ke Cloud!');
+      
+      // Reload from database
+      await loadTransactions();
+    } catch (error) {
+      console.error('Migration error:', error);
+      toast.error('Gagal memigrasikan data lama');
+    }
+  }, [loadTransactions]);
+
+  // Initial load
+  useEffect(() => {
+    const init = async () => {
+      await loadTransactions();
+      // Check for legacy data to migrate
+      const hasLegacyData = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (hasLegacyData) {
+        await migrateLegacyData();
+      }
     };
-    setTransactions((prev) => {
-      const updated = [newTransaction, ...prev];
-      saveTransactions(updated);
-      return updated;
-    });
+    init();
+  }, [loadTransactions, migrateLegacyData]);
+
+  const addTransaction = useCallback(async (data: TransactionFormData) => {
+    try {
+      let buktiFileUrl: string | null = null;
+      
+      // Upload bukti file if exists
+      if (data.buktiFile?.data) {
+        buktiFileUrl = await uploadBuktiFile(data.buktiFile);
+      }
+      
+      const { data: inserted, error } = await supabase
+        .from('transactions')
+        .insert({
+          date: data.date.toISOString().split('T')[0],
+          type: data.type,
+          bukti: data.bukti,
+          bukti_file_url: buktiFileUrl,
+          bukti_file_name: data.buktiFile?.name || null,
+          bukti_file_type: data.buktiFile?.type || null,
+          description: data.description,
+          amount: data.amount,
+        })
+        .select()
+        .single();
+      
+      if (error) throw error;
+      
+      const newTransaction = rowToTransaction(inserted as TransactionRow);
+      setTransactions((prev) => [newTransaction, ...prev]);
+      toast.success('Transaksi berhasil ditambahkan');
+    } catch (error) {
+      console.error('Error adding transaction:', error);
+      toast.error('Gagal menambahkan transaksi');
+    }
   }, []);
 
-  const updateTransaction = useCallback((id: string, data: TransactionFormData) => {
-    setTransactions((prev) => {
-      const updated = prev.map((t) =>
-        t.id === id ? { ...t, ...data } : t
+  const updateTransaction = useCallback(async (id: string, data: TransactionFormData) => {
+    try {
+      let buktiFileUrl: string | null = null;
+      
+      // Upload new bukti file if exists
+      if (data.buktiFile?.data && !data.buktiFile.url) {
+        buktiFileUrl = await uploadBuktiFile(data.buktiFile);
+      } else if (data.buktiFile?.url) {
+        buktiFileUrl = data.buktiFile.url;
+      }
+      
+      const { error } = await supabase
+        .from('transactions')
+        .update({
+          date: data.date.toISOString().split('T')[0],
+          type: data.type,
+          bukti: data.bukti,
+          bukti_file_url: buktiFileUrl,
+          bukti_file_name: data.buktiFile?.name || null,
+          bukti_file_type: data.buktiFile?.type || null,
+          description: data.description,
+          amount: data.amount,
+        })
+        .eq('id', id);
+      
+      if (error) throw error;
+      
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === id ? { 
+            ...t, 
+            ...data,
+            buktiFile: data.buktiFile ? {
+              ...data.buktiFile,
+              url: buktiFileUrl || data.buktiFile.url,
+            } : undefined,
+          } : t
+        )
       );
-      saveTransactions(updated);
-      return updated;
-    });
+      toast.success('Transaksi berhasil diperbarui');
+    } catch (error) {
+      console.error('Error updating transaction:', error);
+      toast.error('Gagal memperbarui transaksi');
+    }
   }, []);
 
-  const deleteTransaction = useCallback((id: string) => {
-    setTransactions((prev) => {
-      const updated = prev.filter((t) => t.id !== id);
-      saveTransactions(updated);
-      return updated;
-    });
+  const deleteTransaction = useCallback(async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('transactions')
+        .delete()
+        .eq('id', id);
+      
+      if (error) throw error;
+      
+      setTransactions((prev) => prev.filter((t) => t.id !== id));
+      toast.success('Transaksi berhasil dihapus');
+    } catch (error) {
+      console.error('Error deleting transaction:', error);
+      toast.error('Gagal menghapus transaksi');
+    }
   }, []);
 
   // Calculate previous month's ending balance
@@ -170,5 +358,6 @@ export const useTransactions = () => {
     summary,
     selectedMonth,
     setSelectedMonth,
+    isLoading,
   };
 };

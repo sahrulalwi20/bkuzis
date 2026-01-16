@@ -1,15 +1,20 @@
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { TrendingUp, TrendingDown, Wallet, BookOpen, Loader2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, BookOpen, Loader2, LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useTransactions } from '@/hooks/useTransactions';
+import { useAuth } from '@/hooks/useAuth';
 import { SummaryCard } from '@/components/SummaryCard';
 import { TransactionForm } from '@/components/TransactionForm';
 import { CashBookTable } from '@/components/CashBookTable';
 import { MonthSelector } from '@/components/MonthSelector';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import { PrintDialog } from '@/components/PrintDialog';
-
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 const Index = () => {
+  const navigate = useNavigate();
+  const { signOut, user } = useAuth();
   const {
     transactions,
     addTransaction,
@@ -22,6 +27,16 @@ const Index = () => {
   } = useTransactions();
 
   const monthLabel = format(selectedMonth, 'MMMM yyyy', { locale: id });
+
+  const handleLogout = async () => {
+    const { error } = await signOut();
+    if (error) {
+      toast.error('Gagal keluar');
+    } else {
+      toast.success('Berhasil keluar');
+      navigate('/auth');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -49,6 +64,14 @@ const Index = () => {
                 selectedMonth={selectedMonth}
                 onMonthChange={setSelectedMonth}
               />
+              <Button 
+                variant="outline" 
+                size="icon" 
+                onClick={handleLogout}
+                title={`Keluar (${user?.email})`}
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
             </div>
           </div>
         </div>

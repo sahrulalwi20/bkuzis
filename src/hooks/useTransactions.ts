@@ -4,6 +4,7 @@ import { id as localeId } from 'date-fns/locale';
 import { Transaction, TransactionFormData, TransactionRow } from '@/types/transaction';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { useAuth } from './useAuth';
 
 const LEGACY_STORAGE_KEY = 'bku-transactions';
 
@@ -23,48 +24,6 @@ const rowToTransaction = (row: TransactionRow): Transaction => ({
   amount: Number(row.amount),
   createdAt: new Date(row.created_at),
 });
-
-// Upload file to storage and return URL
-const uploadBuktiFile = async (file: { name: string; type: string; data: string }): Promise<string | null> => {
-  try {
-    // Convert base64 to blob
-    const base64Data = file.data.split(',')[1] || file.data;
-    const byteCharacters = atob(base64Data);
-    const byteNumbers = new Array(byteCharacters.length);
-    for (let i = 0; i < byteCharacters.length; i++) {
-      byteNumbers[i] = byteCharacters.charCodeAt(i);
-    }
-    const byteArray = new Uint8Array(byteNumbers);
-    
-    // Determine content type
-    let contentType = 'application/octet-stream';
-    if (file.type === 'image') contentType = 'image/png';
-    else if (file.type === 'pdf') contentType = 'application/pdf';
-    else if (file.type === 'excel') contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    
-    const blob = new Blob([byteArray], { type: contentType });
-    
-    // Generate unique filename
-    const extension = file.name.split('.').pop() || 'bin';
-    const fileName = `${crypto.randomUUID()}.${extension}`;
-    
-    const { data, error } = await supabase.storage
-      .from('bukti')
-      .upload(fileName, blob, { contentType });
-    
-    if (error) {
-      console.error('Upload error:', error);
-      return null;
-    }
-    
-    // Get public URL
-    const { data: urlData } = supabase.storage.from('bukti').getPublicUrl(data.path);
-    return urlData.publicUrl;
-  } catch (error) {
-    console.error('Upload error:', error);
-    return null;
-  }
-};
 
 // Calculate balance for all transactions before a given month
 const calculatePreviousBalance = (transactions: Transaction[], beforeMonth: Date): number => {
@@ -86,17 +45,69 @@ const calculatePreviousBalance = (transactions: Transaction[], beforeMonth: Date
 };
 
 export const useTransactions = () => {
+  const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<Date>(new Date());
   const [isLoading, setIsLoading] = useState(true);
 
+  // Upload file to storage and return URL (user-specific folder)
+  const uploadBuktiFile = useCallback(async (file: { name: string; type: string; data: string }): Promise<string | null> => {
+    if (!user) return null;
+    
+    try {
+      // Convert base64 to blob
+      const base64Data = file.data.split(',')[1] || file.data;
+      const byteCharacters = atob(base64Data);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      
+      // Determine content type
+      let contentType = 'application/octet-stream';
+      if (file.type === 'image') contentType = 'image/png';
+      else if (file.type === 'pdf') contentType = 'application/pdf';
+      else if (file.type === 'excel') contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      
+      const blob = new Blob([byteArray], { type: contentType });
+      
+      // Generate unique filename in user's folder
+      const extension = file.name.split('.').pop() || 'bin';
+      const fileName = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      
+      const { data, error } = await supabase.storage
+        .from('bukti')
+        .upload(fileName, blob, { contentType });
+      
+      if (error) {
+        console.error('Upload error:', error);
+        return null;
+      }
+      
+      // Get public URL
+      const { data: urlData } = supabase.storage.from('bukti').getPublicUrl(data.path);
+      return urlData.publicUrl;
+    } catch (error) {
+      console.error('Upload error:', error);
+      return null;
+    }
+  }, [user]);
+
   // Load transactions from database
   const loadTransactions = useCallback(async () => {
+    if (!user) {
+      setTransactions([]);
+      setIsLoading(false);
+      return;
+    }
+    
     setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from('transactions')
         .select('*')
+        .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       
       if (error) throw error;
@@ -109,10 +120,12 @@ export const useTransactions = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user]);
 
   // Migrate legacy localStorage data to database
   const migrateLegacyData = useCallback(async () => {
+    if (!user) return;
+    
     const stored = localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!stored) return;
     
@@ -131,6 +144,7 @@ export const useTransactions = () => {
         }
         
         await supabase.from('transactions').insert({
+          user_id: user.id,
           date: new Date(t.date).toISOString().split('T')[0],
           type: t.type,
           bukti: t.bukti,
@@ -153,22 +167,27 @@ export const useTransactions = () => {
       console.error('Migration error:', error);
       toast.error('Gagal memigrasikan data lama');
     }
-  }, [loadTransactions]);
+  }, [user, loadTransactions, uploadBuktiFile]);
 
-  // Initial load
+  // Initial load and reload when user changes
   useEffect(() => {
     const init = async () => {
       await loadTransactions();
       // Check for legacy data to migrate
       const hasLegacyData = localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (hasLegacyData) {
+      if (hasLegacyData && user) {
         await migrateLegacyData();
       }
     };
     init();
-  }, [loadTransactions, migrateLegacyData]);
+  }, [user, loadTransactions, migrateLegacyData]);
 
   const addTransaction = useCallback(async (data: TransactionFormData) => {
+    if (!user) {
+      toast.error('Silakan login terlebih dahulu');
+      return;
+    }
+    
     try {
       let buktiFileUrl: string | null = null;
       
@@ -180,6 +199,7 @@ export const useTransactions = () => {
       const { data: inserted, error } = await supabase
         .from('transactions')
         .insert({
+          user_id: user.id,
           date: data.date.toISOString().split('T')[0],
           type: data.type,
           bukti: data.bukti,
@@ -201,9 +221,14 @@ export const useTransactions = () => {
       console.error('Error adding transaction:', error);
       toast.error('Gagal menambahkan transaksi');
     }
-  }, []);
+  }, [user, uploadBuktiFile]);
 
   const updateTransaction = useCallback(async (id: string, data: TransactionFormData) => {
+    if (!user) {
+      toast.error('Silakan login terlebih dahulu');
+      return;
+    }
+    
     try {
       let buktiFileUrl: string | null = null;
       
@@ -226,7 +251,8 @@ export const useTransactions = () => {
           description: data.description,
           amount: data.amount,
         })
-        .eq('id', id);
+        .eq('id', id)
+        .eq('user_id', user.id);
       
       if (error) throw error;
       
@@ -247,14 +273,20 @@ export const useTransactions = () => {
       console.error('Error updating transaction:', error);
       toast.error('Gagal memperbarui transaksi');
     }
-  }, []);
+  }, [user, uploadBuktiFile]);
 
   const deleteTransaction = useCallback(async (id: string) => {
+    if (!user) {
+      toast.error('Silakan login terlebih dahulu');
+      return;
+    }
+    
     try {
       const { error } = await supabase
         .from('transactions')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .eq('user_id', user.id);
       
       if (error) throw error;
       
@@ -264,7 +296,7 @@ export const useTransactions = () => {
       console.error('Error deleting transaction:', error);
       toast.error('Gagal menghapus transaksi');
     }
-  }, []);
+  }, [user]);
 
   // Calculate previous month's ending balance
   const previousBalance = useMemo(() => {

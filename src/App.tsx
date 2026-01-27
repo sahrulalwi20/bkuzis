@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import LaporanPublik from "./pages/LaporanPublik";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -72,6 +73,7 @@ const App = () => (
               </AuthRoute>
             }
           />
+          <Route path="/laporan" element={<LaporanPublik />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

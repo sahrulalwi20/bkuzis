@@ -4,6 +4,7 @@ import { format, subMonths } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { supabase } from '@/integrations/supabase/client';
 import { MonthSelector } from '@/components/MonthSelector';
+import { loadSettings } from '@/components/SettingsDialog';
 import {
   Table,
   TableBody,
@@ -133,7 +134,9 @@ export default function LaporanPublik() {
             <BookOpen className="h-8 w-8 text-primary" />
             <div>
               <h1 className="text-2xl font-bold text-foreground">Laporan Buku Kas Umum</h1>
-              <p className="text-sm text-muted-foreground">Laporan keuangan bulanan</p>
+              <p className="text-sm text-muted-foreground">
+                {loadSettings().kecamatan ? `UPZIS Korwil Kecamatan ${loadSettings().kecamatan}` : 'Laporan keuangan bulanan'}
+              </p>
             </div>
           </div>
         </div>

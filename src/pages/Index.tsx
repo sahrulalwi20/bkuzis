@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { TrendingUp, TrendingDown, Wallet, BookOpen, Loader2, LogOut } from 'lucide-react';
@@ -8,7 +9,7 @@ import { SummaryCard } from '@/components/SummaryCard';
 import { TransactionForm } from '@/components/TransactionForm';
 import { CashBookTable } from '@/components/CashBookTable';
 import { MonthSelector } from '@/components/MonthSelector';
-import { SettingsDialog } from '@/components/SettingsDialog';
+import { SettingsDialog, loadSettings } from '@/components/SettingsDialog';
 import { PrintDialog } from '@/components/PrintDialog';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -26,7 +27,14 @@ const Index = () => {
     isLoading,
   } = useTransactions();
 
+  const [kecamatan, setKecamatan] = useState(loadSettings().kecamatan);
+
   const monthLabel = format(selectedMonth, 'MMMM yyyy', { locale: id });
+  const subtitleText = kecamatan ? `UPZIS Korwil Kecamatan ${kecamatan}` : 'Rekap Transaksi Keuangan';
+
+  const handleSettingsChange = () => {
+    setKecamatan(loadSettings().kecamatan);
+  };
 
   const handleLogout = async () => {
     const { error } = await signOut();
@@ -50,7 +58,7 @@ const Index = () => {
               </div>
               <div>
                 <h1 className="text-xl font-bold text-foreground">Buku Kas Umum</h1>
-                <p className="text-sm text-muted-foreground">Rekap Transaksi Keuangan</p>
+                <p className="text-sm text-muted-foreground">{subtitleText}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -59,7 +67,7 @@ const Index = () => {
                 summary={summary}
                 monthLabel={monthLabel}
               />
-              <SettingsDialog />
+              <SettingsDialog onSettingsChange={handleSettingsChange} />
               <MonthSelector
                 selectedMonth={selectedMonth}
                 onMonthChange={setSelectedMonth}

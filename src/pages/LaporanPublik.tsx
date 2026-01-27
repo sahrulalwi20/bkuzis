@@ -45,6 +45,7 @@ export default function LaporanPublik() {
       const { data, error } = await supabase
         .from('transactions')
         .select('id, date, type, description, amount')
+        .not('user_id', 'is', null)
         .gte('date', format(startOfMonth, 'yyyy-MM-dd'))
         .lte('date', format(endOfMonth, 'yyyy-MM-dd'))
         .order('date', { ascending: true })

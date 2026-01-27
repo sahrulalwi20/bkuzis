@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
+import { format, subMonths } from 'date-fns';
 import { id } from 'date-fns/locale';
 import { supabase } from '@/integrations/supabase/client';
 import { MonthSelector } from '@/components/MonthSelector';
@@ -24,6 +24,11 @@ interface Transaction {
   amount: number;
 }
 
+type TransactionWithBalance = Transaction & {
+  balance: number;
+  isOpeningBalance?: boolean;
+};
+
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -39,7 +44,7 @@ export default function LaporanPublik() {
   const startOfMonth = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth(), 1);
   const endOfMonth = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 0);
 
-  const { data: transactions = [], isLoading } = useQuery({
+  const { data: transactions = [], isLoading: isLoadingTransactions } = useQuery({
     queryKey: ['public-transactions', selectedMonth.getFullYear(), selectedMonth.getMonth()],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -52,17 +57,52 @@ export default function LaporanPublik() {
         .order('created_at', { ascending: true });
 
       if (error) throw error;
-      return data as Transaction[];
+      return (data as Transaction[]).map((t) => ({ ...t, amount: Number(t.amount) }));
     },
   });
 
+  const { data: openingBalance = 0, isLoading: isLoadingOpeningBalance } = useQuery({
+    queryKey: ['public-opening-balance', selectedMonth.getFullYear(), selectedMonth.getMonth()],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('type, amount')
+        .not('user_id', 'is', null)
+        .lt('date', format(startOfMonth, 'yyyy-MM-dd'));
+
+      if (error) throw error;
+
+      return (data ?? []).reduce((acc, row: any) => {
+        const amount = Number(row.amount);
+        return row.type === 'income' ? acc + amount : acc - amount;
+      }, 0);
+    },
+  });
+
+  const isLoading = isLoadingTransactions || isLoadingOpeningBalance;
+
   // Calculate running balance and totals
   const { transactionsWithBalance, totalIncome, totalExpense, finalBalance } = useMemo(() => {
-    let runningBalance = 0;
+    let runningBalance = openingBalance;
     let income = 0;
     let expense = 0;
 
-    const withBalance = transactions.map((tx) => {
+    const withBalance: TransactionWithBalance[] = [];
+
+    if (openingBalance !== 0) {
+      const previousMonthName = format(subMonths(selectedMonth, 1), 'MMMM yyyy', { locale: id });
+      withBalance.push({
+        id: 'opening-balance',
+        date: format(startOfMonth, 'yyyy-MM-dd'),
+        type: 'income',
+        description: `Saldo Bulan ${previousMonthName}`,
+        amount: Math.abs(openingBalance),
+        balance: openingBalance,
+        isOpeningBalance: true,
+      });
+    }
+
+    transactions.forEach((tx) => {
       if (tx.type === 'income') {
         income += tx.amount;
         runningBalance += tx.amount;
@@ -70,19 +110,19 @@ export default function LaporanPublik() {
         expense += tx.amount;
         runningBalance -= tx.amount;
       }
-      return {
+      withBalance.push({
         ...tx,
         balance: runningBalance,
-      };
+      });
     });
 
     return {
       transactionsWithBalance: withBalance,
       totalIncome: income,
       totalExpense: expense,
-      finalBalance: runningBalance,
+      finalBalance: openingBalance + income - expense,
     };
-  }, [transactions]);
+  }, [openingBalance, selectedMonth, startOfMonth, transactions]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -179,20 +219,26 @@ export default function LaporanPublik() {
                         <TableCell>
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                              tx.type === 'income'
+                              tx.isOpeningBalance
+                                ? 'bg-primary/10 text-primary border border-primary/20'
+                                : tx.type === 'income'
                                 ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
                                 : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
                             }`}
                           >
-                            {tx.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}
+                            {tx.isOpeningBalance ? 'Saldo Awal' : tx.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}
                           </span>
                         </TableCell>
                         <TableCell
                           className={`text-right font-medium ${
-                            tx.type === 'income' ? 'text-green-600' : 'text-red-600'
+                            tx.isOpeningBalance
+                              ? 'text-primary'
+                              : tx.type === 'income'
+                                ? 'text-green-600'
+                                : 'text-red-600'
                           }`}
                         >
-                          {tx.type === 'income' ? '+' : '-'} {formatCurrency(tx.amount)}
+                          {tx.isOpeningBalance ? '' : tx.type === 'income' ? '+' : '-'} {formatCurrency(tx.amount)}
                         </TableCell>
                         <TableCell
                           className={`text-right font-medium ${

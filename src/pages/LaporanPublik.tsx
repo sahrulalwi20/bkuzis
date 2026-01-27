@@ -253,19 +253,6 @@ export default function LaporanPublik() {
                       </TableRow>
                     ))}
                   </TableBody>
-                  <TableFooter>
-                    <TableRow>
-                      <TableCell colSpan={4} className="font-bold">
-                        Total
-                      </TableCell>
-                      <TableCell className="text-right font-bold">
-                        {formatCurrency(totalIncome - totalExpense)}
-                      </TableCell>
-                      <TableCell className="text-right font-bold">
-                        {formatCurrency(finalBalance)}
-                      </TableCell>
-                    </TableRow>
-                  </TableFooter>
                 </Table>
               </div>
             )}

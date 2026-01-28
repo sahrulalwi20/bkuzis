@@ -56,6 +56,42 @@ export type Database = {
         }
         Relationships: []
       }
+      user_settings: {
+        Row: {
+          bendahara_nama: string | null
+          bendahara_nip: string | null
+          created_at: string
+          id: string
+          kecamatan: string | null
+          ketua_nama: string | null
+          ketua_nip: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bendahara_nama?: string | null
+          bendahara_nip?: string | null
+          created_at?: string
+          id?: string
+          kecamatan?: string | null
+          ketua_nama?: string | null
+          ketua_nip?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bendahara_nama?: string | null
+          bendahara_nip?: string | null
+          created_at?: string
+          id?: string
+          kecamatan?: string | null
+          ketua_nama?: string | null
+          ketua_nip?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

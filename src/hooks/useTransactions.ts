@@ -4,6 +4,14 @@ import { id as localeId } from 'date-fns/locale';
 import { Transaction, TransactionFormData, TransactionRow } from '@/types/transaction';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+
+// Format date to YYYY-MM-DD in local timezone (not UTC)
+const formatDateForDB = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 import { useAuth } from './useAuth';
 
 const LEGACY_STORAGE_KEY = 'bku-transactions';
@@ -145,7 +153,7 @@ export const useTransactions = () => {
         
         await supabase.from('transactions').insert({
           user_id: user.id,
-          date: new Date(t.date).toISOString().split('T')[0],
+          date: formatDateForDB(new Date(t.date)),
           type: t.type,
           bukti: t.bukti,
           bukti_file_url: buktiFileUrl,
@@ -200,7 +208,7 @@ export const useTransactions = () => {
         .from('transactions')
         .insert({
           user_id: user.id,
-          date: data.date.toISOString().split('T')[0],
+          date: formatDateForDB(data.date),
           type: data.type,
           bukti: data.bukti,
           bukti_file_url: buktiFileUrl,
@@ -242,7 +250,7 @@ export const useTransactions = () => {
       const { error } = await supabase
         .from('transactions')
         .update({
-          date: data.date.toISOString().split('T')[0],
+          date: formatDateForDB(data.date),
           type: data.type,
           bukti: data.bukti,
           bukti_file_url: buktiFileUrl,
